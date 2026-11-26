@@ -1,0 +1,40 @@
+# PixelPortalRift – Cline project rules
+
+## Projektkontext
+- Das aktive Spiel ist Python 3.11+ mit Ursina und einer 3D-Voxelwelt.
+- `main.py` steuert das aktive Spiel. `utils/mob_3d.py` enthaelt den derzeit
+  umgesetzten passiven 3D-Schleim.
+- `utils/mob.py` ist das aeltere Pygame-2D-Mob-System und wird vom aktiven
+  3D-Spiel derzeit nicht verwendet. Vor Aenderungen am Spawnen zuerst die
+  tatsaechliche Aufrufstelle pruefen.
+- Das aktive Spiel spawnt derzeit hoechstens 8 Schleime, im Abstand von
+  8 Sekunden. Schleime greifen nicht an.
+- Schueler-Hausaufgaben liegen in `hausaufgaben/schueler/` und sind
+  eigenstaendige, altersgerechte Python-Uebungen.
+
+## Arbeitsweise
+- Vor Aenderungen den relevanten Code und `git status` pruefen. Bestehende
+  Nutzer-Aenderungen erhalten; keine fremden Aenderungen zuruecksetzen.
+- Die kleinste vollstaendige Loesung umsetzen. Vorhandene Muster,
+  Bezeichnungen und Sprache beibehalten; direkt betroffene Dokumentation
+  aktualisieren.
+- Keine weiteren Mob-Typen, Angriffe, Spielregeln oder groesseren Umbauten
+  hinzufuegen, wenn sie nicht angefragt wurden.
+- Bei Hausaufgaben den Stil der vorhandenen Stufen verwenden: erklaerender
+  Kopf, markierte Aufgabe, Beispiel, endlicher automatischer Check und
+  Eltern-Karte. Unvollstaendige TODO-Aufgaben duerfen beim Ausfuehren `[X]`
+  melden, muessen aber syntaxgueltig sein und duerfen nicht haengen.
+
+## Pruefen
+- Python-Befehle mit `.\.venv\Scripts\python.exe` ausfuehren.
+- Fuer Aenderungen an Spielverhalten den konkreten Ablauf testen, nicht nur
+  Syntax oder Imports. Bei Hausaufgaben Syntax und den Check mit den
+  vorgesehenen Musterloesungen pruefen.
+- Nach Aenderungen `git diff --check` und `git status --short` ausfuehren.
+- Tests koennen Ursina-Fenster und aktualisierte Bytecode-Caches erzeugen.
+  Keine generierten oder bereits geaenderten Dateien blind zuruecksetzen.
+
+## Kommunikation
+- Dem Nutzer auf Deutsch antworten, kurz die Aenderungen und die tatsaechlich
+  ausgefuehrten Pruefungen nennen. Keine nicht ausgefuehrten Tests als
+  bestanden darstellen.
