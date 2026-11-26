@@ -385,9 +385,7 @@ class CraftingPanel(Entity):
         for i in range(CRAFT_ROWS):
             row_ent = Entity(parent=self, position=(0, row_y),
                              model="quad", scale=(1.06, CRAFT_ROW_H),
-                             color=color.rgba(0.22, 0.22, 0.26, 1),
-                             collider="box")
-            row_ent.on_click = lambda i=i: self._click(i)
+                             color=color.rgba(0.22, 0.22, 0.26, 1))
             self.rows.append(row_ent)
             self.row_content.append([])
             row_y -= CRAFT_ROW_H + 0.010
@@ -406,6 +404,22 @@ class CraftingPanel(Entity):
                                          "Mausrad = blättern | C = schliessen",
                            origin=(0, 0), scale=0.40, y=-0.49,
                            color=color.rgba(0.75, 0.75, 0.75, 0.95))
+
+    def handle_mouse_click(self):
+        """Craftet die angeklickte Zeile anhand ihrer Position in der UI."""
+        for index, row in enumerate(self.rows):
+            if not row.enabled:
+                continue
+            center = row.get_position(relative_to=camera.ui)
+            width = row.world_scale_x / camera.ui.world_scale_x
+            height = row.world_scale_y / camera.ui.world_scale_y
+            if (
+                abs(mouse.x - center.x) <= width / 2
+                and abs(mouse.y - center.y) <= height / 2
+            ):
+                self._click(index)
+                return True
+        return False
 
     def _click(self, row_index):
         """Mausklick auf eine Rezeptzeile → craft_selected."""
@@ -440,6 +454,7 @@ class CraftingPanel(Entity):
             return
 
         recipe_name, recipe_data = can[idx][:2]
+        display_name = recipe_name.replace("_", " ").title()
         selected = (idx == crafting.selected_recipe)
         can_craft_flag = can[idx][2]
         row.enabled = True
@@ -452,8 +467,12 @@ class CraftingPanel(Entity):
 
         # Icon (grösser, besser sichtbar)
         tex, col = self.icons.get(recipe_name)
-        icon = Entity(parent=row, model="quad", scale=(0.055, 0.055),
-                      x=-0.44)
+        icon = Entity(
+            parent=self,
+            model="quad",
+            scale=(0.055, 0.055),
+            position=(row.x - 0.44, row.y, -0.01),
+        )
         self.row_content[i].append(icon)
         if tex is not None:
             icon.texture = tex
@@ -463,15 +482,25 @@ class CraftingPanel(Entity):
             icon.color = col if col is not None else color.rgba(0.6, 0.6, 0.6, 1)
 
         # Name + Ergebnis
-        name_text = Text(parent=row, text=recipe_name, origin=(-0.5, 0),
-                         x=-0.37, y=0.010, scale=0.50,
-                         color=color.white)
+        name_text = Text(
+            parent=self,
+            text=display_name,
+            origin=(-0.5, 0),
+            position=(row.x - 0.37, row.y + 0.010, -0.02),
+            scale=0.70,
+            color=color.white,
+        )
         self.row_content[i].append(name_text)
         result = recipe_data.get("result_count", 1)
         if result > 1:
-            result_text = Text(parent=row, text="x%d" % result,
-                               origin=(0.5, -0.5), x=-0.37, y=-0.010,
-                               scale=0.35, color=color.rgba(0.85, 0.85, 0.85, 0.9))
+            result_text = Text(
+                parent=self,
+                text="x%d" % result,
+                origin=(0.5, -0.5),
+                position=(row.x - 0.37, row.y - 0.010, -0.02),
+                scale=0.45,
+                color=color.rgba(0.85, 0.85, 0.85, 0.9),
+            )
             self.row_content[i].append(result_text)
 
         # Zutaten (CraftingSystem: ingredients = dict Name → Anzahl)
@@ -482,9 +511,12 @@ class CraftingPanel(Entity):
             have = self.inventory.count_item(ing_name)
             ok = have >= need
             ingredient_text = Text(
-                parent=row, text="%s: %d/%d" % (ing_name, have, need),
-                origin=(-0.5, 0), x=0.02, y=0.010 - j * 0.018,
-                scale=0.40,
+                parent=self,
+                text="%s: %d/%d" % (
+                    ing_name.replace("_", " ").title(), have, need),
+                origin=(-0.5, 0),
+                position=(row.x + 0.02, row.y + 0.010 - j * 0.018, -0.02),
+                scale=0.50,
                 color=color.rgba(0.4, 1, 0.4, 1) if ok else color.rgba(1, 0.4, 0.4, 1),
             )
             self.row_content[i].append(ingredient_text)
@@ -556,6 +588,9 @@ class GameUI(Entity):
     # ------------------------------------------------------------------
     def handle_key(self, key):
         """Liefert True, wenn der Tastendruck verarbeitet wurde."""
+        if key == 'left mouse down' and self.crafting_panel.enabled:
+            self.crafting_panel.handle_mouse_click()
+            return True
         if key == 'escape':
             if self._close_top():
                 self._sync()

@@ -13,10 +13,14 @@ python main.py
 
 - **WASD** bewegen, **Maus** umsehen, **Leertaste** springen
 - **E** öffnet/schließt das Inventar; Gegenstände lassen sich per Drag-and-Drop verschieben
-- **C** öffnet/schließt das Crafting-Menü; auf ein Rezept klicken, um es herzustellen
+- **C** öffnet/schließt das Crafting-Menü; mit dem Mausrad durch Rezepte blättern und zum Herstellen anklicken (auch Holz-, Stein-, Eisen- und Diamantschwert)
 - **1–9** oder **Mausrad** wählt einen Hotbar-Slot
-- **Linksklick** baut einen Block ab; **Rechtsklick** platziert einen Block aus der Hotbar
+- **Linksklick** baut Blöcke ab; mit ausgewählter Waffe greifst du den Schleim an
+- **Rechtsklick** platziert einen Block aus der Hotbar
 - **Escape** schließt ein geöffnetes Menü
+
+Passive Schleime erscheinen in Abständen von 8 Sekunden in der Nähe des Spielers.
+Es bleiben höchstens 8 gleichzeitig aktiv, damit die Leistung stabil bleibt.
 
 Ergaenzung:
     - Portallogik (muss zur Welt passen)

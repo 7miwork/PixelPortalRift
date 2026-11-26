@@ -11,11 +11,14 @@ die gesamte 3D-Voxelwelt:
 
 Die Welt wird chunkweise generiert und um den Spieler herum dynamisch
 nachgeladen. Das Inventar öffnet mit E, das Crafting-Menü mit C.
-Links klicken baut Blöcke ab; rechts klicken platziert einen Block aus
-der Hotbar (Tasten 1-9, Mausrad).
+Links klicken baut Blöcke ab oder greift mit einer ausgewählten Waffe an;
+rechts klicken platziert einen Block aus der Hotbar (Tasten 1-9, Mausrad).
 
 Starte das Spiel mit: python main.py
 """
+
+import math
+import random
 
 from ursina import (
     AmbientLight,
@@ -39,6 +42,7 @@ from utils.mob_3d import Slime3D
 from utils.constants import (
     BLOCK_PROPERTIES,
     DIMENSIONS,
+    ITEM_PROPERTIES,
     MAX_INTERACTION_RANGE,
     PLAYER_SPEED_3D,
     PLAYER_JUMP_HEIGHT_3D,
@@ -49,6 +53,11 @@ from utils.crafting import CraftingSystem
 from utils.game_ui import GameUI
 from utils.voxel_world import VoxelWorld, BlockTextureLibrary
 from utils.save_system import SaveSystem
+
+MAX_ACTIVE_MOBS = 8
+MOB_SPAWN_INTERVAL = 8.0
+MOB_SPAWN_MIN_DISTANCE = 8.0
+MOB_SPAWN_MAX_DISTANCE = 14.0
 
 
 def rgb_to_ursina_color(rgb):
@@ -101,7 +110,8 @@ class Game(Entity):
         # Welt, Spieler und UI werden erst beim Spielstart erzeugt
         self.world = None
         self.player = None
-        self.slime = None
+        self.mobs = []
+        self.mob_spawn_timer = 0.0
         self.ui = None
         self.menu_manager = None
         self.crosshair = None
@@ -233,9 +243,10 @@ class Game(Entity):
         if self.ui:
             destroy(self.ui)
             self.ui = None
-        if self.slime:
-            destroy(self.slime)
-            self.slime = None
+        for mob in self.mobs:
+            destroy(mob)
+        self.mobs.clear()
+        self.mob_spawn_timer = 0.0
         if self.player:
             destroy(self.player)
             self.player = None
@@ -249,10 +260,27 @@ class Game(Entity):
         slime_x = min(max(player_x, 1), self.world.data.width - 2)
         slime_z = min(max(player_z + 2.5, 1), self.world.data.depth - 2)
         ground_y = self.world.data.terrain_height(int(slime_x), int(slime_z))
-        self.slime = Slime3D(
+        mob = Slime3D(
             position=(slime_x, ground_y + 0.5, slime_z),
             parent=self.world.world_group,
         )
+        self.mobs.append(mob)
+        return mob
+
+    def _update_mob_spawner(self, dt):
+        """Erzeugt höchstens einen Mob pro Intervall und hält die Entity-Zahl begrenzt."""
+        self.mob_spawn_timer += max(0.0, dt)
+        if self.mob_spawn_timer < MOB_SPAWN_INTERVAL:
+            return
+        self.mob_spawn_timer = 0.0
+        if len(self.mobs) >= MAX_ACTIVE_MOBS:
+            return
+
+        angle = random.uniform(0, math.tau)
+        distance = random.uniform(MOB_SPAWN_MIN_DISTANCE, MOB_SPAWN_MAX_DISTANCE)
+        spawn_x = self.player.x + math.cos(angle) * distance
+        spawn_z = self.player.z + math.sin(angle) * distance
+        self._spawn_slime(spawn_x, spawn_z)
 
     def _set_game_active(self, active):
         """Synchronisiert Maus, Crosshair und Spielersteuerung fuer Menue/Uebergang."""
@@ -309,6 +337,8 @@ class Game(Entity):
         # Chunks um den Spieler herum nachladen bzw. entfernen
         self.world.ensure_chunks_around(p.x, p.z)
 
+        self._update_mob_spawner(time.dt)
+
         # Respawn-Warteschlange der Welt ticken (dt in Sekunden)
         self.world.data.update(time.dt)
 
@@ -327,7 +357,7 @@ class Game(Entity):
             f"Dimension: {self.current_dimension}  |  "
             f"FPS: {int(1 / time.dt) if time.dt > 0 else 0}\n"
             f"Hotbar [{self.inventory.selected_slot + 1}]: {selected}  |  "
-            f"Links: abbauen, Rechts: platzieren\n"
+            f"Links: abbauen/angreifen, Rechts: platzieren\n"
             f"Drops: {inv_str}"
         )
 
@@ -367,6 +397,11 @@ class Game(Entity):
         if self.ui and (self.ui.handle_key(key) or self.ui.any_open):
             return
         if key == "left mouse down":
+            selected_slot = self.inventory.get_selected_slot()
+            selected_properties = ITEM_PROPERTIES.get(selected_slot.item, {})
+            if selected_properties.get("damage", 0) > 0:
+                if self._attack_targeted_mob(selected_properties):
+                    return
             self._break_targeted_block()
             self.ui.refresh()
         elif key == "right mouse down":
@@ -376,6 +411,15 @@ class Game(Entity):
     # =========================================================
     # BLOCK-INTERAKTION (Raycast von der Kamera)
     # =========================================================
+    def _raycast_target(self):
+        """Raycast vor dem Spieler für Block- und Mob-Interaktionen."""
+        return raycast(
+            camera.world_position,
+            camera.forward,
+            distance=MAX_INTERACTION_RANGE,
+            ignore=[self.player, self.sky],
+        )
+
     def _raycast_block(self):
         """Raycast aus der Kamera; gibt (break_pos, place_pos) oder (None, None).
 
@@ -383,12 +427,7 @@ class Game(Entity):
         Luftzelle. Blöcke sind um ihre ganzzahlige Mitte ±0.5 gross, daher
         sind die beiden Nachbarzellen round(p ± normal*0.5).
         """
-        hit = raycast(
-            camera.world_position,
-            camera.forward,
-            distance=MAX_INTERACTION_RANGE,
-            ignore=[self.player, self.sky],
-        )
+        hit = self._raycast_target()
         if not hit.hit or hit.entity is None:
             return None, None
         if not getattr(hit.entity, "is_voxel_chunk", False):
@@ -412,6 +451,35 @@ class Game(Entity):
         if self.world.get_block(*c2):
             return c2, c1
         return None, None
+
+    def _attack_targeted_mob(self, weapon_properties):
+        """Greift den anvisierten passiven Mob mit dem ausgewählten Item an."""
+        hit = self._raycast_target()
+        if not hit.hit or hit.entity is None:
+            return False
+        mob = getattr(hit.entity, "mob_owner", None)
+        if mob is None or mob not in self.mobs:
+            return False
+
+        damage = weapon_properties.get("damage", 0)
+        if damage <= 0:
+            return False
+
+        weapon_name = self.inventory.get_selected_item()
+        weapon_broke = self.inventory.use_selected_item() == "broken"
+        defeated = mob.take_damage(damage)
+        if defeated:
+            destroy(mob)
+            self.mobs.remove(mob)
+            self.inventory.add_item("slime_ball")
+            message = "Schleim besiegt - Schleimball erhalten"
+        else:
+            message = f"Schleim getroffen: {mob.health}/{mob.max_health} Leben"
+        if weapon_broke:
+            message += f" ({weapon_name} zerbrochen)"
+        self.ui.show_message(message)
+        self.ui.refresh()
+        return True
 
     def _break_targeted_block(self):
         """Linksklick: Block abbauen und Drop ins Inventar legen."""
