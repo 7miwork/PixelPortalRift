@@ -24,17 +24,16 @@ class MenuPanel(Entity):
         )
         self.title = Text(
             parent=self, text=title, origin=(0, 0),
-            y=height / 2 - 0.08, scale=3.8, color=color.white, z=-0.20,
+            y=height / 2 - 0.08, scale=3.6, color=color.white, z=-0.20,
         )
 
-    def add_button(self, text, action, y_offset=0, scale=0.08):
+    def add_button(self, text, action, y_offset=0, scale=0.06):
         btn = Entity(
             parent=self,
             model="quad",
             y=y_offset,
             scale=(0.55, scale * 1.35),
             color=color.rgba(0.3, 0.3, 0.35, 1),
-            collider="box",
             z=-0.30,
         )
         btn._menu_action = action
@@ -43,7 +42,7 @@ class MenuPanel(Entity):
             text=text,
             origin=(0, 0),
             y=y_offset,
-            scale=3.2,
+            scale=2.4,
             z=-0.40,
             color=color.white,
         )
@@ -74,21 +73,29 @@ class MenuPanel(Entity):
 
     def destroy_buttons(self):
         for btn in self.buttons:
-            if getattr(btn, "label", None):
-                destroy(btn.label)
+            destroy(btn.label)
             destroy(btn)
         self.buttons.clear()
+
+    def _button_at_mouse(self):
+        """Findet den Button per UI-Koordinaten statt über Ursinas Collider-Ray."""
+        for index, button in enumerate(self.buttons):
+            center = button.get_position(relative_to=camera.ui)
+            width = button.world_scale_x / camera.ui.world_scale_x
+            height = button.world_scale_y / camera.ui.world_scale_y
+            if (
+                abs(mouse.x - center.x) <= width / 2
+                and abs(mouse.y - center.y) <= height / 2
+            ):
+                return index
+        return None
 
     def update(self):
         """Sorgt dafür, dass die Maus im Menü sichtbar und entsperrt bleibt."""
         if self.enabled:
             mouse.locked = False
             mouse.visible = True
-            hovered_index = next(
-                (i for i, button in enumerate(self.buttons)
-                 if getattr(button, "hovered", False)),
-                None,
-            )
+            hovered_index = self._button_at_mouse()
             if hovered_index is not None:
                 self.selected_button = hovered_index
                 self.update_button_selection()
@@ -100,14 +107,12 @@ class MenuPanel(Entity):
         if key in ("escape",):
             return True
         if key == "left mouse down":
-            hovered_button = getattr(mouse, "hovered_entity", None)
-            for button in self.buttons:
-                if button is hovered_button or getattr(button, "hovered", False):
-                    action = getattr(button, "_menu_action", None)
-                    if action:
-                        action()
-                        return True
-            return False
+            clicked_index = self._button_at_mouse()
+            if clicked_index is not None:
+                action = getattr(self.buttons[clicked_index], "_menu_action", None)
+                if action:
+                    action()
+            return True
         if key in ("up arrow", "w", "scroll up"):
             self.selected_button = max(0, self.selected_button - 1)
             self.update_button_selection()

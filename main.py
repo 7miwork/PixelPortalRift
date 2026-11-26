@@ -34,6 +34,7 @@ from ursina import (
 )
 from utils.player_controller import VoxelPlayer
 from utils.menu import MenuManager
+from utils.mob_3d import Slime3D
 
 from utils.constants import (
     BLOCK_PROPERTIES,
@@ -100,6 +101,7 @@ class Game(Entity):
         # Welt, Spieler und UI werden erst beim Spielstart erzeugt
         self.world = None
         self.player = None
+        self.slime = None
         self.ui = None
         self.menu_manager = None
         self.crosshair = None
@@ -164,6 +166,7 @@ class Game(Entity):
             jump_height=PLAYER_JUMP_HEIGHT_3D,
         )
         self.player.gravity = PLAYER_GRAVITY_3D
+        self._spawn_slime(spawn_x, spawn_z)
 
         self.ui = GameUI(
             self.inventory, self.crafting,
@@ -214,6 +217,7 @@ class Game(Entity):
             jump_height=PLAYER_JUMP_HEIGHT_3D,
         )
         self.player.gravity = PLAYER_GRAVITY_3D
+        self._spawn_slime(spawn_x, spawn_z)
 
         self.ui = GameUI(
             self.inventory, self.crafting,
@@ -229,6 +233,9 @@ class Game(Entity):
         if self.ui:
             destroy(self.ui)
             self.ui = None
+        if self.slime:
+            destroy(self.slime)
+            self.slime = None
         if self.player:
             destroy(self.player)
             self.player = None
@@ -236,6 +243,16 @@ class Game(Entity):
             self.world.unload_all_chunks()
             destroy(self.world.world_group)
             self.world = None
+
+    def _spawn_slime(self, player_x, player_z):
+        """Setzt einen passiven Schleim auf den Boden nahe dem Spieler."""
+        slime_x = min(max(player_x, 1), self.world.data.width - 2)
+        slime_z = min(max(player_z + 2.5, 1), self.world.data.depth - 2)
+        ground_y = self.world.data.terrain_height(int(slime_x), int(slime_z))
+        self.slime = Slime3D(
+            position=(slime_x, ground_y + 0.5, slime_z),
+            parent=self.world.world_group,
+        )
 
     def _set_game_active(self, active):
         """Synchronisiert Maus, Crosshair und Spielersteuerung fuer Menue/Uebergang."""
@@ -332,11 +349,6 @@ class Game(Entity):
             if self.hud_text:
                 self.hud_text.enabled = not self.hud_text.enabled
             return
-        # Maus- und Tastatureingaben im Pausenmenue verarbeiten.
-        if self.menu_manager and self.menu_manager.pause_menu and self.menu_manager.pause_menu.enabled:
-            if key == "left mouse down":
-                self.menu_manager.pause_menu.input(key)
-                return
         # Escape: Pausenmenü (nur im Spiel)
         if key == "escape":
             if self.menu_manager and self.menu_manager.in_game:
@@ -347,6 +359,7 @@ class Game(Entity):
             return
         # Wenn Pausenmenü offen: keine Eingaben an das Spiel durchreichen
         if self.menu_manager and self.menu_manager.pause_menu and self.menu_manager.pause_menu.enabled:
+            self.menu_manager.pause_menu.input(key)
             return
         # Wenn kein Spiel läuft (Hauptmenü aktiv), keine Welt-Interaktion
         if self.world is None or self.player is None:
