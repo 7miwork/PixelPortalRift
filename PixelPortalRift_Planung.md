@@ -22,8 +22,8 @@ Status: `[ ]` offen · `[~]` angefangen · `[x]` fertig (bitte im Spiel prüfen!
 
 ### Aus unserer Ideenliste (README)
 
-- [ ] **1. Portallogik** – muss zur Welt passen
-- [ ] **2. Bosskämpfe droppen den Schlüssel** – geringe Droprate
+- [~] **1. Portallogik** – 3D-Rahmen passend zur Dimension, Schlüssel-Aktivierung und Dimensionswechsel; finaler Riss folgt bei Punkt 7
+- [x] **2. Bosskämpfe droppen den Schlüssel** – 5 % Boss-Spawnchance, 10 % Schlüssel-Dropchance
 - [ ] **3. Kleine Kampf-Dimension** – man muss dort kämpfen, wenn man keinen Schlüssel hat
 - [ ] **4. Crafting-Menü** – muss zur Welt passen
 - [ ] **5. Superstarke Gegner** – droppen Spezialitems (z. B. Overpowered Diamantschwert, Feueraxt statt der normalen Version)

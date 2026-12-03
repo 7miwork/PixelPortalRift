@@ -482,11 +482,11 @@ CRAFTING_RECIPES = {
 
     # ---- Portal-Frames (für jede Welt) ----
     # Die Zutaten sind so gewählt, dass sie in der jeweiligen Welt verfügbar sind
-    "portal_frame_grassland": {"ingredients": {"cobblestone": 10, "coal": 4, "iron_ore": 2}, "result_count": 1},
-    "portal_frame_stone_world": {"ingredients": {"cobblestone": 10, "coal": 4, "iron_ore": 2}, "result_count": 1},
-    "portal_frame_water_world": {"ingredients": {"pearl": 4, "coral": 6, "anchor_piece": 1}, "result_count": 1},
-    "portal_frame_gem_world": {"ingredients": {"obsidian": 6, "diamond": 2, "sapphire": 1}, "result_count": 1},
-    "portal_frame_nuclear_world": {"ingredients": {"lead": 8, "reactor_core": 2, "thorium": 1}, "result_count": 1},
+    "portal_frame_grassland": {"ingredients": {"cobblestone": 10, "coal": 4, "iron_ore": 2}, "result_count": 10},
+    "portal_frame_stone_world": {"ingredients": {"cobblestone": 10, "coal": 4, "iron_ore": 2}, "result_count": 10},
+    "portal_frame_water_world": {"ingredients": {"pearl": 4, "coral": 6, "anchor_piece": 1}, "result_count": 10},
+    "portal_frame_gem_world": {"ingredients": {"obsidian": 6, "diamond": 2, "sapphire": 1}, "result_count": 10},
+    "portal_frame_nuclear_world": {"ingredients": {"lead": 8, "reactor_core": 2, "thorium": 1}, "result_count": 10},
 
     # ---- Portal-Schlüssel ----
     "stone_key": {"ingredients": {"cobblestone": 12, "iron_ore": 1, "gold_ore": 1}, "result_count": 1},

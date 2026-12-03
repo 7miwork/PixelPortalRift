@@ -17,10 +17,18 @@ python main.py
 - **1–9** oder **Mausrad** wählt einen Hotbar-Slot
 - **Linksklick** baut Blöcke ab; mit ausgewählter Waffe greifst du den Schleim an
 - **Rechtsklick** platziert einen Block aus der Hotbar
+- **F** aktiviert einen vollständigen 3×4-Portalrahmen mit dem Schlüssel für die nächste Welt; durch das Portal gelangst du dorthin
 - **Escape** schließt ein geöffnetes Menü
 
 Passive Schleime erscheinen in Abständen von 8 Sekunden in der Nähe des Spielers.
 Es bleiben höchstens 8 gleichzeitig aktiv, damit die Leistung stabil bleibt.
+In Dimensionen mit Bossen kann beim Spawn mit 5 % ein passiver Boss erscheinen.
+Besiegte Bosse lassen mit 10 % Chance den Schlüssel zur nächsten Dimension
+fallen, sofern der Spieler ihn noch nicht besitzt; sonst gibt es ihren normalen Drop.
+Portalrahmen müssen aus dem Rahmenblock der aktuellen Dimension bestehen.
+Ein 3×4-Rahmen benötigt zehn Rahmenblöcke und in den nächsten Welten den
+jeweiligen Schlüssel zur Aktivierung.
+Beim Wechsel bleiben besuchte Welten und ihre Positionen im Spielstand erhalten.
 
 Ergaenzung:
     - Portallogik (muss zur Welt passen)

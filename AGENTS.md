@@ -19,13 +19,13 @@ aus `.clinerules`.
 - `utils/mob.py` enthaelt das aeltere Pygame-2D-Mob-System. Vor einer
   Aenderung dort feststellen, ob es im aktiven Ablauf tatsaechlich aufgerufen
   wird; nicht mit `utils/mob_3d.py` gleichsetzen.
-- Aktuell ist nur der passive Schleim als 3D-Mob implementiert. Er greift
-  nicht an. Weitere Mob-Typen oder Angriffsverhalten nur auf ausdruecklichen
-  Wunsch ergaenzen.
-- Der 3D-Spawner ist in `main.py`: maximal 8 aktive Schleime, Spawnintervall
-  8 Sekunden. Aenderungen muessen das Bestandslimit und die Begrenzung auf
-  hoechstens einen Spawn pro Update erhalten, ausser die Aufgabe verlangt
-  bewusst anderes Verhalten.
+- Im aktiven 3D-Spiel gibt es passive Schleime und seltene Bosse. Kein Mob
+  greift derzeit an. Weitere Mob-Typen oder Angriffsverhalten nur auf
+  ausdruecklichen Wunsch ergaenzen.
+- Der 3D-Spawner ist in `main.py`: maximal 8 aktive Mobs insgesamt,
+  Spawnintervall 8 Sekunden, Boss-Spawnchance 5 % und Boss-Schluessel-Drop
+  10 %. Aenderungen muessen das Bestandslimit und hoechstens einen Spawn pro
+  Update erhalten, ausser die Aufgabe verlangt bewusst anderes Verhalten.
 - Menues und Crafting verwenden Ursina-UI. Mausbedienung und Lesbarkeit bei
   UI-Aenderungen konkret testen.
 

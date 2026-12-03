@@ -2,13 +2,16 @@
 
 ## Projektkontext
 - Das aktive Spiel ist Python 3.11+ mit Ursina und einer 3D-Voxelwelt.
-- `main.py` steuert das aktive Spiel. `utils/mob_3d.py` enthaelt den derzeit
-  umgesetzten passiven 3D-Schleim.
+- `main.py` steuert das aktive Spiel. `utils/mob_3d.py` enthaelt passive
+  3D-Schleime und seltene Bosse.
 - `utils/mob.py` ist das aeltere Pygame-2D-Mob-System und wird vom aktiven
   3D-Spiel derzeit nicht verwendet. Vor Aenderungen am Spawnen zuerst die
   tatsaechliche Aufrufstelle pruefen.
-- Das aktive Spiel spawnt derzeit hoechstens 8 Schleime, im Abstand von
-  8 Sekunden. Schleime greifen nicht an.
+- Der 3D-Spawner in `main.py` erzeugt hoechstens einen Mob pro 8 Sekunden,
+  maximal 8 aktive Mobs insgesamt. In Dimensionen mit Bossen betraegt die
+  Boss-Spawnchance 5 % pro Spawn; ein Boss kann mit 10 % Chance den
+  Portal-Schluessel zur naechsten Dimension fallen lassen. Mobs greifen
+  derzeit nicht an.
 - Schueler-Hausaufgaben liegen in `hausaufgaben/schueler/` und sind
   eigenstaendige, altersgerechte Python-Uebungen.
 

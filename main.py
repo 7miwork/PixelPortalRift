@@ -37,12 +37,13 @@ from ursina import (
 )
 from utils.player_controller import VoxelPlayer
 from utils.menu import MenuManager
-from utils.mob_3d import Slime3D
+from utils.mob_3d import Boss3D, Slime3D
 
 from utils.constants import (
     BLOCK_PROPERTIES,
     DIMENSIONS,
     ITEM_PROPERTIES,
+    MOB_PROPERTIES,
     MAX_INTERACTION_RANGE,
     PLAYER_SPEED_3D,
     PLAYER_JUMP_HEIGHT_3D,
@@ -58,6 +59,8 @@ MAX_ACTIVE_MOBS = 8
 MOB_SPAWN_INTERVAL = 8.0
 MOB_SPAWN_MIN_DISTANCE = 8.0
 MOB_SPAWN_MAX_DISTANCE = 14.0
+BOSS_SPAWN_CHANCE = 0.05
+BOSS_KEY_DROP_CHANCE = 0.10
 
 
 def rgb_to_ursina_color(rgb):
@@ -112,6 +115,9 @@ class Game(Entity):
         self.player = None
         self.mobs = []
         self.mob_spawn_timer = 0.0
+        self.dimension_snapshots = {}
+        self.dimension_positions = {}
+        self.visited_dimensions = set()
         self.ui = None
         self.menu_manager = None
         self.crosshair = None
@@ -165,6 +171,9 @@ class Game(Entity):
         self.inventory = Inventory()
         self.crafting = CraftingSystem()
         self.current_dimension = "grassland"
+        self.dimension_snapshots = {}
+        self.dimension_positions = {}
+        self.visited_dimensions = {self.current_dimension}
         self.world = VoxelWorld(BlockTextureLibrary())
         spawn = self.world.generate_dimension()
         spawn_x, spawn_y, spawn_z = spawn
@@ -186,15 +195,18 @@ class Game(Entity):
 
     def load_game(self, slot_name):
         """Gespeichertes Spiel laden. Gibt True zurueck bei Erfolg."""
-        from utils.save_system import SaveSystem
-        save_system = SaveSystem()
-        save_data, msg = save_system.load_game(slot_name)
+        save_data, msg = self.save_system.load_game(slot_name)
         if save_data is None:
             return False, msg
 
         self._cleanup_active_game()
         self.inventory = Inventory()
         self.crafting = CraftingSystem()
+        self.dimension_snapshots = save_data.get("dimension_cache", {})
+        self.dimension_positions = save_data.get("dimension_positions", {})
+        self.visited_dimensions = set(
+            save_data.get("visited_dimensions", [])
+        )
 
         # Spieler-Position wiederherstellen
         player_data = save_data.get("player", {})
@@ -214,6 +226,14 @@ class Game(Entity):
         if world_dimension in DIMENSIONS:
             self.world.data.dimension = world_dimension
             self.world.data.dimension_data = DIMENSIONS[world_dimension]
+        saved_dimension = save_data.get(
+            "current_dimension", world_dimension or "grassland"
+        )
+        self.current_dimension = (
+            saved_dimension if saved_dimension in DIMENSIONS
+            else world_dimension or "grassland"
+        )
+        self.visited_dimensions.add(self.current_dimension)
 
         spawn = (px, py, pz)
         spawn_x, spawn_y, spawn_z = spawn
@@ -234,7 +254,6 @@ class Game(Entity):
             player=self.player, crosshair=self.crosshair,
         )
 
-        self.current_dimension = save_data.get("current_dimension", "grassland")
         self._set_game_active(True)
         return True, msg
 
@@ -254,6 +273,9 @@ class Game(Entity):
             self.world.unload_all_chunks()
             destroy(self.world.world_group)
             self.world = None
+        self.dimension_snapshots = {}
+        self.dimension_positions = {}
+        self.visited_dimensions = set()
 
     def _spawn_slime(self, player_x, player_z):
         """Setzt einen passiven Schleim auf den Boden nahe dem Spieler."""
@@ -280,7 +302,29 @@ class Game(Entity):
         distance = random.uniform(MOB_SPAWN_MIN_DISTANCE, MOB_SPAWN_MAX_DISTANCE)
         spawn_x = self.player.x + math.cos(angle) * distance
         spawn_z = self.player.z + math.sin(angle) * distance
-        self._spawn_slime(spawn_x, spawn_z)
+        available_bosses = [
+            mob_type
+            for mob_type in DIMENSIONS[self.current_dimension].get("mobs", [])
+            if MOB_PROPERTIES.get(mob_type, {}).get("is_boss")
+        ]
+        boss_active = any(mob.is_boss for mob in self.mobs)
+        if available_bosses and not boss_active and random.random() < BOSS_SPAWN_CHANCE:
+            self._spawn_boss(random.choice(available_bosses), spawn_x, spawn_z)
+        else:
+            self._spawn_slime(spawn_x, spawn_z)
+
+    def _spawn_boss(self, mob_type, player_x, player_z):
+        """Spawns a passive boss that is defined for the current dimension."""
+        spawn_x = min(max(player_x, 1), self.world.data.width - 2)
+        spawn_z = min(max(player_z, 1), self.world.data.depth - 2)
+        ground_y = self.world.data.terrain_height(int(spawn_x), int(spawn_z))
+        boss = Boss3D(
+            mob_type,
+            position=(spawn_x, ground_y + 0.5, spawn_z),
+            parent=self.world.world_group,
+        )
+        self.mobs.append(boss)
+        return boss
 
     def _set_game_active(self, active):
         """Synchronisiert Maus, Crosshair und Spielersteuerung fuer Menue/Uebergang."""
@@ -310,9 +354,14 @@ class Game(Entity):
             "inventory": self.inventory,
             "world": self.world,
             "current_dimension": self.current_dimension,
-            "visited_dimensions": set(),
+            "visited_dimensions": self.visited_dimensions,
             "portal_system": None,
             "mob_manager": None,
+            "dimension_cache": {
+                **self.dimension_snapshots,
+                self.current_dimension: self.world.data.get_save_data(),
+            },
+            "dimension_positions": self.dimension_positions,
         }
         ok, msg = self.save_system.save_game(game_state)
         return ok, msg
@@ -336,6 +385,9 @@ class Game(Entity):
 
         # Chunks um den Spieler herum nachladen bzw. entfernen
         self.world.ensure_chunks_around(p.x, p.z)
+
+        if self._check_portal_entry():
+            return
 
         self._update_mob_spawner(time.dt)
 
@@ -396,7 +448,9 @@ class Game(Entity):
             return
         if self.ui and (self.ui.handle_key(key) or self.ui.any_open):
             return
-        if key == "left mouse down":
+        if key == "f":
+            self._activate_targeted_portal()
+        elif key == "left mouse down":
             selected_slot = self.inventory.get_selected_slot()
             selected_properties = ITEM_PROPERTIES.get(selected_slot.item, {})
             if selected_properties.get("damage", 0) > 0:
@@ -471,13 +525,185 @@ class Game(Entity):
         if defeated:
             destroy(mob)
             self.mobs.remove(mob)
-            self.inventory.add_item("slime_ball")
-            message = "Schleim besiegt - Schleimball erhalten"
+            mob_properties = MOB_PROPERTIES.get(mob.mob_type, {})
+            drop = mob_properties.get("drop", "slime_ball")
+            drop_message = drop.replace("_", " ")
+            if mob.is_boss:
+                next_dimension = DIMENSIONS[self.current_dimension].get("next_dimension")
+                key = DIMENSIONS.get(next_dimension, {}).get("portal_activator")
+                if (
+                    key
+                    and not self.inventory.has_item(key)
+                    and random.random() < BOSS_KEY_DROP_CHANCE
+                ):
+                    drop = key
+                    drop_message = f"Schluessel {key.replace('_', ' ')}"
+            remaining = self.inventory.add_item(drop) if drop else 0
+            if remaining:
+                message = f"{mob.mob_type.replace('_', ' ').title()} besiegt - Inventar voll"
+            else:
+                message = (
+                    f"{mob.mob_type.replace('_', ' ').title()} besiegt - "
+                    f"{drop_message} erhalten"
+                )
         else:
-            message = f"Schleim getroffen: {mob.health}/{mob.max_health} Leben"
+            display_name = mob.mob_type.replace("_", " ").title()
+            message = f"{display_name} getroffen: {mob.health}/{mob.max_health} Leben"
         if weapon_broke:
             message += f" ({weapon_name} zerbrochen)"
         self.ui.show_message(message)
+        self.ui.refresh()
+        return True
+
+    def _find_portal_frame(self, frame_pos):
+        """Finds a complete 3x4 frame in either horizontal orientation."""
+        frame_block = f"portal_frame_{self.current_dimension}"
+        fx, fy, fz = frame_pos
+
+        for axis in ("x", "z"):
+            for base_y in range(max(0, fy - 3), fy + 1):
+                for start in range((fx if axis == "x" else fz) - 2,
+                                   (fx if axis == "x" else fz) + 1):
+                    x = start if axis == "x" else fx
+                    z = fz if axis == "x" else start
+                    width, height = 3, 4
+                    perimeter = []
+                    interior = []
+                    for dx in range(width):
+                        for dy in range(height):
+                            px = x + dx if axis == "x" else x
+                            pz = z + dx if axis == "z" else z
+                            pos = (px, base_y + dy, pz)
+                            if dx in (0, width - 1) or dy in (0, height - 1):
+                                perimeter.append(pos)
+                            else:
+                                interior.append(pos)
+
+                    if all(self.world.get_block(*pos) == frame_block
+                           for pos in perimeter) and all(
+                               self.world.get_block(*pos) is None
+                               for pos in interior
+                           ):
+                        return {
+                            "x": x,
+                            "y": base_y,
+                            "z": z,
+                            "width": width,
+                            "height": height,
+                            "axis": axis,
+                        }
+        return None
+
+    def _activate_targeted_portal(self):
+        """Activates a matching frame with the next dimension's key (F)."""
+        frame_pos, _ = self._raycast_block()
+        if frame_pos is None:
+            return
+        portal = self._find_portal_frame(frame_pos)
+        if portal is None:
+            self.ui.show_message("Kein vollstaendiger Portalrahmen dieser Welt")
+            return
+        if any(all(active.get(key) == value for key, value in portal.items())
+               for active in self.world.data.portals):
+            self.ui.show_message("Dieses Portal ist bereits aktiviert")
+            return
+
+        target = DIMENSIONS[self.current_dimension].get("next_dimension")
+        if target not in DIMENSIONS:
+            self.ui.show_message("Der Dimensions-Riss ist noch nicht verfuegbar")
+            return
+        required_key = DIMENSIONS[target].get("portal_activator")
+        if required_key and not self.inventory.has_item(required_key):
+            self.ui.show_message(
+                f"Zum Aktivieren wird {required_key.replace('_', ' ')} benoetigt"
+            )
+            return
+
+        cells = []
+        for offset in range(1, portal["width"] - 1):
+            x = portal["x"] + offset if portal["axis"] == "x" else portal["x"]
+            z = portal["z"] + offset if portal["axis"] == "z" else portal["z"]
+            for y in range(portal["y"] + 1, portal["y"] + portal["height"] - 1):
+                cells.append((x, y, z))
+        if any(self.world.get_block(*cell) is not None for cell in cells):
+            self.ui.show_message("Die Portalmitte muss frei sein")
+            return
+
+        if required_key:
+            self.inventory.remove_item(required_key, 1)
+        for cell in cells:
+            self.world.place_block(*cell, "portal")
+        portal["target"] = target
+        self.world.data.portals.append(portal)
+        self.ui.show_message(
+            f"Portal nach {DIMENSIONS[target]['name']} aktiviert"
+        )
+        self.ui.refresh()
+
+    def _check_portal_entry(self):
+        """Transitions when the player walks through an active portal."""
+        p = self.player.position
+        for portal in self.world.data.portals:
+            for offset in range(1, portal["width"] - 1):
+                x = portal["x"] + offset if portal["axis"] == "x" else portal["x"]
+                z = portal["z"] + offset if portal["axis"] == "z" else portal["z"]
+                if portal["axis"] == "x":
+                    close_to_plane = abs(p.z - z) <= 0.85
+                else:
+                    close_to_plane = abs(p.x - x) <= 0.85
+                if not close_to_plane:
+                    continue
+                for y in range(portal["y"] + 1,
+                               portal["y"] + portal["height"] - 1):
+                    vertical_overlap = p.y < y + 1.5 and p.y + self.player.height > y - 0.5
+                    if vertical_overlap:
+                        if self._transition_dimension(portal.get("target")):
+                            return True
+        return False
+
+    def _transition_dimension(self, target):
+        """Switches dimensions while preserving their block data and positions."""
+        if target not in DIMENSIONS:
+            return False
+
+        old_dimension = self.current_dimension
+        old_position = tuple(self.player.position)
+        self.dimension_snapshots[old_dimension] = self.world.data.get_save_data()
+        self.dimension_positions[old_dimension] = old_position
+        texture_library = self.world.texture_library
+
+        for mob in self.mobs:
+            destroy(mob)
+        self.mobs.clear()
+        self.world.unload_all_chunks()
+        destroy(self.world.world_group)
+
+        new_world = VoxelWorld(texture_library, dimension=target)
+        snapshot = self.dimension_snapshots.get(target)
+        if snapshot:
+            new_world.data.load_save_data(snapshot)
+            arrival = self.dimension_positions.get(target)
+            if arrival is None:
+                spawn = new_world.data.ensure_spawn_point()
+                arrival = (spawn[0], spawn[1] + 1.8, spawn[2])
+            new_world.ensure_chunks_around(arrival[0], arrival[2])
+        else:
+            spawn = new_world.generate_dimension()
+            arrival = (spawn[0], spawn[1] + 1.8, spawn[2])
+
+        self.world = new_world
+        self.player.world = new_world
+        self.player.position = arrival
+        self.player.velocity_x = 0.0
+        self.player.velocity_y = 0.0
+        self.player.velocity_z = 0.0
+        self.player.camera_pivot.rotation_x = 0
+        self.player.rotation_y = 0
+        self.current_dimension = target
+        self.visited_dimensions.add(target)
+        self.mob_spawn_timer = 0.0
+        self._spawn_slime(self.player.x, self.player.z)
+        self.ui.show_message(f"Willkommen in {DIMENSIONS[target]['name']}")
         self.ui.refresh()
         return True
 

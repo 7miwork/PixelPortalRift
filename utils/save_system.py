@@ -93,7 +93,8 @@ class SaveSystem:
             "mobs": mob_manager.get_save_data() if mob_manager is not None else [],
             # Der dimension_cache speichert alle besuchten Welten komplett.
             # Dadurch gehen beim Laden keine Welten-Daten verloren.
-            "dimension_cache": game_state.get("dimension_cache", {})
+            "dimension_cache": game_state.get("dimension_cache", {}),
+            "dimension_positions": game_state.get("dimension_positions", {})
         }
         
         try:
