@@ -9,6 +9,14 @@ pip install -r requirements.txt
 python main.py
 ```
 
+## Titelbilder
+
+Das Hauptmenü lädt zufällig ein Bild aus `assets/Bilder/`. Beim erneuten
+Öffnen des Hauptmenüs wird nach Möglichkeit ein anderes Bild gezeigt. Lege
+weitere Bilder einfach in diesen Ordner oder ersetze die Beispieldatei
+`Titelbild.png`. Unterstützt werden PNG, JPG/JPEG, BMP, GIF, WebP, TIF/TIFF
+und TGA; bei animierten GIFs wird das erste Einzelbild verwendet.
+
 ## Steuerung
 
 - **WASD** bewegen, **Maus** umsehen, **Leertaste** springen

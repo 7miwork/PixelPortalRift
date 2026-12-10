@@ -34,9 +34,12 @@ Das Spiel lädt automatisch Bilder aus dem Ordner `assets/`:
 | Items | `assets/items/` | 32 × 32 Pixel | `diamond.png` |
 | Gegner | `assets/mobs/` | variabel (z.B. 24 × 32) | `zombie.png` |
 | Spieler | `assets/` | 24 × 32 Pixel | `player.png` |
-| Titelbild | `assets/` | 1200 × 800 Pixel | `title.png` |
+| Titelbild | `assets/Bilder/` | 1200 × 800 Pixel | `Titelbild.png` |
 
 **Wichtig:** Der Dateiname muss **genau** so heißen wie der Block/Item/Gegner in `utils/constants.py` definiert ist – sonst wird das Bild nicht verwendet!
+Titelbilder sind davon ausgenommen: Du kannst beliebig viele Bilder mit
+unterschiedlichen Namen in `assets/Bilder/` speichern. Das Hauptmenue waehlt
+bei jedem Oeffnen zufaellig eines aus.
 
 ---
 
@@ -68,18 +71,21 @@ Das Spiel lädt automatisch Bilder aus dem Ordner `assets/`:
 3. Gib den Dateinamen ein (z.B. `diamond.png`).
 4. Speichere im richtigen Ordner (z.B. `assets/items/`).
 
-> ⚠️ **Achtung:** Speichere nicht als `.ase` oder `.aseprite` – das Spiel kann diese Formate nicht lesen! Nur **PNG** funktioniert.
+> ⚠️ **Achtung:** Speichere nicht als `.ase` oder `.aseprite` – diese Formate
+> kann das Spiel nicht lesen. Fuer Titelbilder funktionieren PNG, JPG/JPEG,
+> BMP, GIF, WebP, TIF/TIFF und TGA.
 ---
 
 ## 4. Aufgaben fuer den Urlaub
 
 ### Aufgabe A: Titelbilder erstellen
-Erstelle mindestens 3 verschiedene Titelbilder fuer das Spiel.
+Erstelle mindestens 3 verschiedene Titelbilder fuer das Spiel. Im Hauptmenue
+wird bei jedem Oeffnen zufaellig eines davon angezeigt.
 
-- Dateiname: title.png, title2.png, title3.png
+- Dateiname: zum Beispiel `Titelbild.png`, `Titelbild2.jpg`, `Titelbild3.webp`
 - Groesse: 1200 x 800 Pixel
 - Inhalt: Ein schoenes Pixel-Art-Motiv passend zum Spiel (z.B. eine Landschaft mit Portal, ein Held vor einem Dungeon, eine Weltkarte mit den 5 Dimensionen).
-- Speicherort: assets/
+- Speicherort: `assets/Bilder/`
 
 **Ideen fuer Titelbilder:**
 1. Der Spieler steht vor einem Portal in der Grassland-Welt (Sonnenaufgang).
@@ -153,13 +159,13 @@ Erstelle eigene Sprites fuer mindestens 2 Gegner.
 
 ## 5. Wie du deine Bilder testest
 
-1. Kopiere deine PNG-Dateien in den richtigen assets/-Ordner.
+1. Kopiere deine Bilder in den richtigen assets/-Ordner. Titelbilder kommen in
+   `assets/Bilder/`.
 2. Starte das Spiel (python main.py).
 3. Das Spiel laedt automatisch deine Bilder!
 4. Wenn ein Bild nicht geladen wird, pruefe:
-   - Ist der Dateiname exakt richtig geschrieben? (Kleinbuchstaben!)
-   - Ist die Datei im richtigen Ordner?
-   - Ist es wirklich ein PNG?
+   - Liegt das Bild im richtigen Ordner?
+   - Ist das Dateiformat unterstuetzt?
 
 ## 6. Erklaerungsdatei: Was bedeutet was?
 

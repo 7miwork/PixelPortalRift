@@ -2,10 +2,21 @@
 utils/menu.py – Hauptmenü, Pausenmenü und Save/Load-UI für PixelPortalRift 3D
 """
 
+import logging
+import random
+from pathlib import Path
+
+from PIL import Image
 from ursina import (
-    Entity, Text, camera, color, destroy, invoke, mouse,
+    Entity, Text, Texture, camera, color, destroy, invoke, mouse,
 )
 from utils.save_system import SaveSystem
+
+TITLE_IMAGE_DIR = Path(__file__).resolve().parents[1] / "assets" / "Bilder"
+TITLE_IMAGE_EXTENSIONS = {
+    ".png", ".jpg", ".jpeg", ".bmp", ".gif", ".webp", ".tif", ".tiff", ".tga",
+}
+logger = logging.getLogger(__name__)
 
 
 class MenuPanel(Entity):
@@ -137,8 +148,15 @@ class MenuPanel(Entity):
 
 
 class MainMenu(MenuPanel):
-    def __init__(self, on_new_game, on_load_game, on_quit):
+    def __init__(self, on_new_game, on_load_game, on_quit, title_background=None):
         super().__init__(title="PixelPortalRift", width=0.68, height=0.78)
+        if title_background is not None:
+            self.background_image = Entity(
+                parent=self, model="quad", texture=title_background,
+                scale=(4, 3), z=0.2,
+            )
+            self.bg.color = color.rgba(0, 0, 0, 0.4)
+            self.panel.color = color.rgba(0.12, 0.12, 0.14, 0.82)
         self.on_new_game = on_new_game
         self.on_load_game = on_load_game
         self.on_quit = on_quit
@@ -286,18 +304,48 @@ class MenuManager:
         self.main_menu = None
         self.pause_menu = None
         self.in_game = False
+        self._last_title_image = None
 
     def show_main_menu(self):
         self.in_game = False
+        title_background = self._load_title_background()
         self.main_menu = MainMenu(
             on_new_game=self._start_new_game,
             on_load_game=self._start_loaded_game,
             on_quit=self._quit_game,
+            title_background=title_background,
         )
         self.main_menu.enable()
         self.game._set_game_active(False)
         if getattr(self.game, "hud_text", None):
             self.game.hud_text.enabled = False
+
+    def _load_title_background(self):
+        if not TITLE_IMAGE_DIR.is_dir():
+            return None
+
+        image_paths = sorted(
+            (
+                path for path in TITLE_IMAGE_DIR.iterdir()
+                if path.is_file() and path.suffix.lower() in TITLE_IMAGE_EXTENSIONS
+            ),
+            key=lambda path: path.name.casefold(),
+        )
+        if len(image_paths) > 1 and self._last_title_image in image_paths:
+            image_paths.remove(self._last_title_image)
+        random.shuffle(image_paths)
+
+        for path in image_paths:
+            try:
+                with Image.open(path) as source:
+                    texture = Texture(source.convert("RGBA"))
+            except (OSError, ValueError) as error:
+                logger.warning("Titelbild %s konnte nicht geladen werden: %s", path, error)
+                continue
+            self._last_title_image = path
+            return texture
+
+        return None
 
     def hide_main_menu(self):
         if self.main_menu:
